@@ -1,0 +1,121 @@
+@import url('https://fonts.cdnfonts.com/css/pricedown');
+@import "tailwindcss";
+
+/* ── Design tokens (Tailwind v4 CSS-first theme — no tailwind.config.js) ── */
+@theme {
+  --color-ink: #0a0612;
+  --color-ink-2: #150a24;
+  --color-dusk: #1f1038;
+  --color-sand: #f4ecdd;
+  --color-sand-dim: #cabfae;
+  --color-magenta: #ff2e88;
+  --color-cyan: #3fe8d2;
+  --color-ember: #ff7a3d;
+
+  --font-display: var(--font-display), "Unbounded", sans-serif;
+  --font-body: var(--font-body), "Space Grotesk", sans-serif;
+  --font-mono: var(--font-mono), "JetBrains Mono", monospace;
+  --font-pricedown: "Pricedown Bl", sans-serif;
+
+  --breakpoint-xs: 30rem;
+}
+
+@layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+
+  ::selection {
+    background: var(--color-magenta);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-cyan);
+    outline-offset: 3px;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display);
+  }
+  .font-mono-ui {
+    font-family: var(--font-mono);
+  }
+
+  /* Subtle animated film-grain layer. One shared instance, GPU-cheap. */
+  .grain {
+    position: absolute;
+    inset: -20%;
+    width: 140%;
+    height: 140%;
+    pointer-events: none;
+    opacity: 0.05;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation: grain-shift 8s steps(8) infinite;
+  }
+
+  @keyframes grain-shift {
+    0%, 100% { transform: translate(0, 0); }
+    10% { transform: translate(-2%, -3%); }
+    30% { transform: translate(-3%, 2%); }
+    50% { transform: translate(2%, -2%); }
+    70% { transform: translate(3%, 3%); }
+    90% { transform: translate(-2%, 2%); }
+  }
+
+  .vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      120% 90% at 50% 45%,
+      transparent 45%,
+      rgba(10, 6, 18, 0.55) 85%,
+      rgba(10, 6, 18, 0.92) 100%
+    );
+  }
+
+  .hud-corner {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border-color: color-mix(in srgb, var(--color-sand) 45%, transparent);
+  }
+
+  .text-outline {
+    -webkit-text-stroke: 1px color-mix(in srgb, var(--color-sand) 55%, transparent);
+    color: transparent;
+  }
+
+  .scanline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--color-cyan) 70%, transparent),
+      transparent
+    );
+  }
+
+  .reduce-motion-safe {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grain {
+    animation: none;
+  }
+}
