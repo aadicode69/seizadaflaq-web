@@ -45,15 +45,14 @@ export function splitChars(el) {
   return { chars, revert };
 }
 
-/** Standard "reveal from below with blur" entrance for a batch of chars. */
+/** Standard "reveal from below" entrance for a batch of chars. */
 export function revealChars(chars, { delay = 0, stagger = 0.022 } = {}) {
   return gsap.fromTo(
     chars,
-    { yPercent: 115, opacity: 0, filter: "blur(6px)" },
+    { yPercent: 115, opacity: 0 },
     {
       yPercent: 0,
       opacity: 1,
-      filter: "blur(0px)",
       duration: 0.9,
       ease: "power4.out",
       stagger,

@@ -1,323 +1,337 @@
 "use client";
 
-import { forwardRef, useRef } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
-import { MotionPathPlugin } from "gsap/MotionPathPlugin";
 import { useGSAP } from "@gsap/react";
 import SceneTransition from "@/components/SceneTransition";
 import { animateHighlightsIn } from "@/animations/introAnimations";
 import track from "@/img/track.webp";
 
-gsap.registerPlugin(MotionPathPlugin);
+// Change this to your real registration route/link
+const REGISTER_HREF = "/register";
 
 /**
- * Timeline data lives here now — no eventData/data-file dependency.
- * `pos` is % position within the track viewBox (1000x600, so viewBox
- * coords are x*10, y*6). `date` drives auto status. `align` controls
- * which way each splash card unfolds so edge stages never clip.
- * Every card now unfolds BELOW its pin, regardless of where the pin
- * sits on the track — no more top/bottom flip-flop.
+ * Each event = a milestone. `phase` / `desc` describe what is going on
+ * AFTER that milestone passes (until the next one). Current phase is
+ * derived from the clock, nothing is hardcoded.
  */
 const TIMELINE_EVENTS = [
   {
     id: "launch",
     index: "01",
     date: new Date("2026-08-15T10:00:00"),
-    dateLabel: "15 AUG",
     timeLabel: "10:00 AM",
     title: "Event Launch",
-    pos: { x: 7, y: 74 },
-    align: "start",
+    phase: "Registrations Open",
+    desc: "Squad up and lock your spot before the gates close.",
   },
   {
     id: "reg-end",
     index: "02",
     date: new Date("2026-10-16T15:00:00"),
-    dateLabel: "16 OCT",
     timeLabel: "3:00 PM",
     title: "Registration Ends",
-    pos: { x: 23, y: 14 },
-    align: "center",
+    phase: "Registrations Closed",
+    desc: "Doors are shut. Pre-screening is about to begin.",
   },
   {
     id: "prescreen",
     index: "03",
     date: new Date("2026-10-16T16:00:00"),
-    dateLabel: "16 OCT",
     timeLabel: "4:00 PM",
     title: "Pre-Screening Begins",
-    pos: { x: 40, y: 70 },
-    align: "center",
+    phase: "Pre-Screening Live",
+    desc: "Qualifier round is on. Solve fast, climb the board.",
   },
   {
     id: "top-performers",
     index: "04",
-    date: new Date("2026-10-20T00:00:00"),
-    dateLabel: "20 OCT",
+    date: new Date("2026-10-21T00:00:00"),
     timeLabel: "ALL DAY",
     title: "Top Performers Revealed",
-    pos: { x: 57, y: 13 },
-    align: "center",
+    phase: "RSVP Window Open",
+    desc: "Finalists are out. Confirm your seat before the deadline.",
   },
   {
     id: "rsvp-deadline",
     index: "05",
     date: new Date("2026-10-31T23:59:00"),
-    dateLabel: "31 OCT",
     timeLabel: "11:59 PM",
     title: "RSVP Deadline",
-    pos: { x: 75, y: 68 },
-    align: "center",
+    phase: "Final Countdown",
+    desc: "Everything is locked in. Get ready for the finale.",
   },
   {
     id: "finale",
     index: "06",
     date: new Date("2026-11-21T00:00:00"),
-    dateLabel: "21 NOV",
     timeLabel: "ONSITE",
     title: "Seize da Flaq",
-    pos: { x: 92, y: 20 },
-    align: "end",
+    phase: "Seize da Flaq — Live",
+    desc: "The finale is here. Go grab that flag.",
     isFinale: true,
   },
 ];
 
-const LEGS = [
-  "M70,444 C155,300 168,190 230,84",
-  "M230,84 C305,10 330,340 400,420",
-  "M400,420 C450,500 490,100 570,78",
-  "M570,78 C635,40 705,380 750,408",
-  "M750,408 C820,440 860,230 920,120",
-];
+const PRE_PHASE = {
+  phase: "Coming Soon",
+  desc: "Something big is loading. Stay tuned.",
+};
 
-const PIN_CLIP = "polygon(0% 0%, 100% 0%, 100% 82%, 50% 58%, 0% 82%)";
-const SPLASH = [
-  "polygon(9% 0%, 91% 5%, 100% 46%, 93% 100%, 7% 95%, 0% 52%)",
-  "polygon(4% 9%, 86% 0%, 100% 58%, 89% 100%, 5% 93%, 0% 42%)",
-];
+const pad = (n) => String(n).padStart(2, "0");
+const fmtDate = (d) =>
+  d
+    .toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+    .toUpperCase();
 
-const CARD_TILT = [
-  "-1.4deg",
-  "0.9deg",
-  "-0.8deg",
-  "1.3deg",
-  "-1.1deg",
-  "1.6deg",
-];
+/** Works out current phase, next milestone and track progress from `now` (ms). */
+function getPhaseState(now) {
+  let ci = -1;
+  TIMELINE_EVENTS.forEach((e, i) => {
+    if (now >= e.date.getTime()) ci = i;
+  });
+
+  const current = ci >= 0 ? TIMELINE_EVENTS[ci] : null;
+  const next = TIMELINE_EVENTS[ci + 1] ?? null;
+
+  let progress = 0;
+  if (ci >= 0) {
+    if (!next) progress = 1;
+    else {
+      const span = next.date.getTime() - current.date.getTime();
+      const frac = Math.min(
+        1,
+        Math.max(0, (now - current.date.getTime()) / span),
+      );
+      progress = (ci + frac) / (TIMELINE_EVENTS.length - 1);
+    }
+  }
+
+  const launch = TIMELINE_EVENTS[0].date.getTime();
+  const regEnd = TIMELINE_EVENTS[1].date.getTime();
+
+  return {
+    ci,
+    current,
+    next,
+    progress,
+    info: current ?? PRE_PHASE,
+    regOpen: now >= launch && now < regEnd,
+  };
+}
+
+function getCountdown(target, now) {
+  const diff = Math.max(0, target - now);
+  return {
+    d: Math.floor(diff / 86400000),
+    h: Math.floor((diff / 3600000) % 24),
+    m: Math.floor((diff / 60000) % 60),
+    s: Math.floor((diff / 1000) % 60),
+  };
+}
+
+function CountBox({ value, label }) {
+  return (
+    <div className="flex flex-col items-center rounded-2xl border border-white/20 bg-white/10 px-3 py-3 sm:px-4 backdrop-blur-md min-w-[62px] sm:min-w-[76px]">
+      <span className="font-pricedown text-3xl sm:text-4xl lg:text-5xl leading-none text-[#F5EAD8] tabular-nums">
+        {value}
+      </span>
+      <span className="mt-1 font-body text-[9px] sm:text-[10px] tracking-[0.2em] text-[#F5EAD8]/70">
+        {label}
+      </span>
+    </div>
+  );
+}
 
 const HighlightsScene = forwardRef(function HighlightsScene({ isActive }, ref) {
   const containerRef = useRef(null);
-  const legsRef = useRef([]);
-  const tickRefs = useRef([]);
-  const tipRefs = useRef([]);
   const nodesRef = useRef([]);
+  const [now, setNow] = useState(null); // null until mounted → no hydration mismatch
+
+  // live clock
+  useEffect(() => {
+    setNow(Date.now());
+    if (!isActive) return undefined;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [isActive]);
 
   useGSAP(
     () => {
       if (!isActive) return undefined;
-
       const master = gsap.timeline();
-      const introTl = animateHighlightsIn({ cards: nodesRef.current });
-      master.add(introTl, 0);
-
-      const legDuration = 0.85;
-      const startPad = 0.35;
-
-      legsRef.current.forEach((leg, i) => {
-        if (!leg) return;
-        const length = leg.getTotalLength();
-        gsap.set(leg, { strokeDasharray: length, strokeDashoffset: length });
-        const t0 = startPad + i * legDuration;
-
-        master.to(
-          leg,
-          { strokeDashoffset: 0, duration: legDuration, ease: "power1.inOut" },
-          t0,
-        );
-
-        const tip = tipRefs.current[i];
-        if (tip) {
-          master.set(tip, { opacity: 1 }, t0);
-          master.to(
-            tip,
-            {
-              motionPath: { path: leg, align: leg, alignOrigin: [0.5, 0.5] },
-              duration: legDuration,
-              ease: "power1.inOut",
-            },
-            t0,
-          );
-          // Sloshing wobble while it travels — sells the "liquid" read.
-          master.to(
-            tip,
-            {
-              scaleY: 1.35,
-              scaleX: 0.8,
-              duration: 0.16,
-              repeat: 4,
-              yoyo: true,
-              ease: "sine.inOut",
-            },
-            t0,
-          );
-          master.to(
-            tip,
-            { opacity: 0, duration: 0.25 },
-            t0 + legDuration - 0.05,
-          );
-        }
-
-        const tick = tickRefs.current[i];
-        if (tick) {
-          master.fromTo(
-            tick,
-            { opacity: 0 },
-            { opacity: 1, duration: 0.3, ease: "power1.out" },
-            t0 + legDuration - 0.1,
-          );
-        }
-      });
-
+      master.add(animateHighlightsIn({ cards: nodesRef.current }), 0);
+      master.from(
+        ".phase-card",
+        { y: 40, opacity: 0, duration: 0.7, ease: "power3.out" },
+        0.3,
+      );
+      master.from(
+        ".reg-cta",
+        { y: 20, opacity: 0, duration: 0.5, ease: "power3.out" },
+        0.6,
+      );
       return () => master.kill();
     },
     { scope: containerRef, dependencies: [isActive] },
   );
 
+  const ready = now !== null;
+  const { ci, next, progress, info, regOpen } = getPhaseState(ready ? now : 0);
+  const cd = ready && next ? getCountdown(next.date.getTime(), now) : null;
+  const bgSrc = track?.src ?? track;
+
   return (
-    <SceneTransition
-      ref={ref}
-      bgImage={track}
-      bgAlt=""
-      showHud={false}
-    >
+    <SceneTransition ref={ref} bgImage={track} bgAlt="" showHud={false}>
       <div className="absolute inset-0 bg-gradient-to-b from-ink/80 via-ink/55 to-ink/90" />
 
       <div
         ref={containerRef}
-        className="relative flex h-full w-full flex-col px-6 sm:px-12 lg:px-20 py-8 lg:py-10"
+        className="relative flex h-full w-full flex-col gap-5 overflow-y-auto px-5 sm:px-12 lg:px-20 py-8 lg:py-10"
       >
-        <h2 className="font-pricedown text-[#F5EAD8] text-[13vw] sm:text-6xl lg:text-7xl leading-[0.9] tracking-wide mb-3 lg:mb-5 shrink-0">
+        <h2 className="font-pricedown text-[#F5EAD8] text-[13vw] sm:text-6xl lg:text-7xl leading-[0.9] tracking-wide shrink-0">
           THE ROAD TO THE FLAG
         </h2>
 
-        {/* Stage — no scroll, fills remaining space */}
-        <div className="relative flex-1 min-h-0">
-          <svg
-            viewBox="0 0 1000 600"
-            preserveAspectRatio="none"
-            className="absolute inset-0 h-full w-full overflow-visible"
-          >
-            <defs>
-              <linearGradient
-                id="liquidGrad"
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor="#a5f3fc" />
-                <stop offset="45%" stopColor="#22d3ee" />
-                <stop offset="100%" stopColor="#0e7490" />
-              </linearGradient>
+        {/* ───────── TIMELINE ───────── */}
+        <div className="relative flex shrink-0 flex-col gap-4 lg:block lg:h-[330px]">
+          {/* track: vertical on mobile */}
+          <div className="absolute bottom-2 left-[7px] top-2 w-0.5 rounded-full bg-white/15 lg:hidden">
+            <div
+              className="w-full rounded-full bg-linear-to-b from-[#F4ECDD] to-[#FF2E88] shadow-[0_0_10px_rgba(34,211,238,0.7)] transition-[height] duration-1000 ease-linear"
+              style={{ height: `${progress * 100}%` }}
+            />
+          </div>
 
-              <filter
-                id="liquidWobble"
-                x="-30%"
-                y="-30%"
-                width="160%"
-                height="160%"
-              >
-                <feTurbulence
-                  type="fractalNoise"
-                  baseFrequency="0.015 0.12"
-                  numOctaves="2"
-                  seed="4"
-                  result="noise"
-                >
-                  <animate
-                    attributeName="baseFrequency"
-                    dur="5.5s"
-                    values="0.015 0.12;0.02 0.15;0.015 0.12"
-                    repeatCount="indefinite"
-                  />
-                </feTurbulence>
-                <feDisplacementMap
-                  in="SourceGraphic"
-                  in2="noise"
-                  scale="2.5"
-                  xChannelSelector="R"
-                  yChannelSelector="G"
-                />
-              </filter>
-            </defs>
-
-            {LEGS.map((d, i) => (
-              <path
-                key={`base-${i}`}
-                d={d}
-                fill="none"
-                stroke="var(--color-sand, #e7e0d3)"
-                strokeOpacity="0.14"
-                strokeWidth="6"
-                strokeLinecap="round"
-              />
-            ))}
-          </svg>
+          {/* track: horizontal on lg+ */}
+          <div className="absolute left-[8.333%] right-[8.333%] top-1/2 hidden h-[3px] -translate-y-1/2 rounded-full bg-white/15 lg:block">
+            <div
+              className="h-full rounded-full bg-linear-to-r from-[#F4ECDD] to-[#FF2E88] shadow-[0_0_14px_rgba(34,211,238,0.8)] transition-[width] duration-1000 ease-linear"
+              style={{ width: `${progress * 100}%` }}
+            />
+          </div>
 
           {TIMELINE_EVENTS.map((item, i) => {
-            const translateX = item.align === "center" ? "-50%" : "0%";
+            const status = !ready
+              ? "upcoming"
+              : i < ci
+                ? "done"
+                : i === ci
+                  ? "current"
+                  : "upcoming";
+            const up = i % 2 === 0; // even = above the line, odd = below
 
             return (
               <div
                 key={item.id}
                 ref={(el) => (nodesRef.current[i] = el)}
-                className="group absolute -translate-y-1/2 -translate-x-1/2"
-                style={{ left: `${item.pos.x}%`, top: `${item.pos.y}%` }}
+                className="relative pl-8 lg:absolute lg:top-0 lg:h-full lg:w-[16.666%] lg:left-[var(--l)] lg:pl-0"
+                style={{ "--l": `${i * 16.666}%` }}
               >
-                <div className="relative flex flex-col items-center">
-                  <span className="relative flex h-8 w-9 sm:h-9 sm:w-10 shrink-0 items-start justify-center pt-1.5">
-                    <span
-                      className="absolute inset-0 bg-[#F5EAD8] shadow-[3px_3px_0_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:-translate-y-0.5"
-                      style={{ clipPath: PIN_CLIP }}
-                    />
-                    <span className="relative z-10 font-display text-[10px] sm:text-[11px] tracking-[0.1em] text-black">
-                      {item.index}
-                    </span>
-                  </span>
+                {/* dot on the line */}
+                <span
+                  className={[
+                    "absolute left-0 top-1/2 z-10 h-4 w-4 -translate-y-1/2 rounded-full lg:left-1/2 lg:-translate-x-1/2",
+                    status === "done" &&
+                      "bg-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.8)]",
+                    status === "current" &&
+                      "bg-magenta shadow-[0_0_20px_rgba(255,0,128,0.9)]",
+                    status === "upcoming" && "bg-zinc-500/50 backdrop-blur-xl",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  {status === "current" && (
+                    <span className="absolute inset-0 animate-ping rounded-full bg-magenta/70" />
+                  )}
+                </span>
+
+                {/* stem: dot → card (lg only) */}
+                <span
+                  className={[
+                    "absolute left-1/2 hidden h-6 w-px -translate-x-1/2 bg-gradient-to-b lg:block",
+                    up
+                      ? "bottom-1/2 mb-2 from-transparent to-white/40"
+                      : "top-1/2 mt-2 from-white/40 to-transparent",
+                  ].join(" ")}
+                />
+
+                {/* glass card, no border, just a soft shadow */}
+                <div
+                  className={[
+                    "relative w-full rounded-2xl px-4 py-3 text-left backdrop-blur-xl transition-all duration-300 lg:absolute lg:left-1/2 lg:w-[140%] lg:-translate-x-1/2 lg:text-center",
+                    up ? "lg:bottom-1/2 lg:mb-8" : "lg:top-1/2 lg:mt-8",
+                    status === "current"
+                      ? "bg-white/20 shadow-[0_14px_44px_rgba(255,0,128,0.35)]"
+                      : "bg-white/10 shadow-[0_14px_40px_rgba(0,0,0,0.5)]",
+                    status === "done" && "opacity-60",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  <div className="font-body text-[9px] sm:text-[10px] tracking-[0.18em] text-[#F5EAD8]/70 whitespace-nowrap">
+                    {fmtDate(item.date)} · {item.timeLabel}
+                  </div>
                   <div
                     className={[
-                      "absolute top-full mt-1.5 border border-sand/20 bg-[#F5EAD8] shadow-[5px_5px_0_rgba(0,0,0,0.5)] px-4 py-3 w-[50vw] sm:w-52 lg:w-60",
-                      item.align === "start"
-                        ? "left-0"
-                        : item.align === "end"
-                          ? "right-0"
-                          : "left-1/2",
+                      "mt-1 uppercase leading-tight text-balance",
+                      item.isFinale
+                        ? "font-pricedown italic text-magenta text-lg lg:text-xl"
+                        : "font-display text-[#F5EAD8] text-xs lg:text-[13px]",
                     ].join(" ")}
-                    style={{
-                      clipPath: SPLASH[i % 2],
-                      transform: `translateX(${translateX}) rotate(${CARD_TILT[i % CARD_TILT.length]})`,
-                    }}
                   >
-                    <div className="flex flex-col items-center text-center px-2">
-                      <div className="font-body text-[9px] sm:text-[10px] tracking-[0.15em] text-black mb-0.5 whitespace-nowrap">
-                        {item.dateLabel} · {item.timeLabel}
-                      </div>
-                      <div
-                        className={[
-                          "uppercase leading-tight text-balance break-words",
-                          item.isFinale
-                            ? "font-pricedown text-magenta text-sm sm:text-lg lg:text-2xl italic"
-                            : "font-display text-black text-sm sm:text-sm lg:text-base",
-                        ].join(" ")}
-                      >
-                        {item.title}
-                      </div>
-                    </div>
+                    {item.title}
                   </div>
+                  {status === "current" && (
+                    <div className="mt-1.5 font-body text-[9px] tracking-[0.25em] text-magenta">
+                      ● NOW
+                    </div>
+                  )}
                 </div>
               </div>
             );
           })}
+        </div>
+
+        {/* ───────── CURRENT PHASE CARD ───────── */}
+        <div className="phase-card relative shrink-0 overflow-hidden rounded-3xl border-y border-white/30 shadow-[0_8px_40px_rgba(0,0,0,0.5)]">
+          <div
+            className="absolute inset-0 scale-110 bg-cover bg-center blur-[3px]"/>
+          <div className="absolute inset-0 backdrop-blur-[1.5px]" />
+
+          <div className="relative grid gap-6 p-4 sm:p-6 md:grid-cols-2 md:items-center">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-sm border-y border-white/25 bg-white/10 px-3 py-1 font-body text-[10px] tracking-[0.25em] text-[#F5EAD8] backdrop-blur-md">
+                CURRENT PHASE
+              </span>
+              <h3 className="mt-3 font-pricedown text-4xl sm:text-5xl lg:text-6xl leading-[0.95] text-[#F5EAD8]">
+                {info.phase.toUpperCase()}
+              </h3>
+              <p className="mt-2 max-w-md font-body text-sm sm:text-base text-[#F5EAD8]/80">
+                {info.desc}
+              </p>
+            </div>
+
+            <div className="md:justify-self-end">
+              <div className="mb-2 font-display text-[10px] sm:text-xs tracking-[0.25em] text-[#F5EAD8]/50 md:text-right">
+                {next
+                  ? `${next.title.toUpperCase()} IN`
+                  : "SEE YOU ON THE GRID"}
+              </div>
+              {next ? (
+                <div className="flex gap-2 sm:gap-3 md:justify-end">
+                  <CountBox value={cd ? pad(cd.d) : "--"} label="DAYS" />
+                  <CountBox value={cd ? pad(cd.h) : "--"} label="HRS" />
+                  <CountBox value={cd ? pad(cd.m) : "--"} label="MIN" />
+                  <CountBox value={cd ? pad(cd.s) : "--"} label="SEC" />
+                </div>
+              ) : (
+                <div className="font-pricedown text-3xl text-magenta md:text-right">
+                  IT&apos;S GO TIME
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </SceneTransition>

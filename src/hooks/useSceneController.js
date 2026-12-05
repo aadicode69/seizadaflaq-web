@@ -4,14 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 const WHEEL_THRESHOLD = 45;
 const SWIPE_THRESHOLD = 60;
-const COOLDOWN_MS = 950;
+const COOLDOWN_MS = 1400; // safety net only; must outlast the 1s transition
 
 /**
  * Drives which full-screen scene is active. Converts wheel / touch / keyboard
  * input into discrete "go to next / previous scene" intents, and exposes an
  * `isAnimating` lock so only one transition can run at a time.
  */
-export function useSceneController(sceneCount) {
+export function useSceneController(sceneCount, enabled = true) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState(1); // 1 = forward, -1 = backward
   const isAnimatingRef = useRef(false);
@@ -27,7 +27,7 @@ export function useSceneController(sceneCount) {
 
   const goTo = useCallback(
     (nextIndex, dir) => {
-      if (isAnimatingRef.current) return;
+      if (!enabled || isAnimatingRef.current) return;
       if (nextIndex < 0 || nextIndex >= sceneCount) return;
       setDirection(dir);
       setIsAnimating(true);
@@ -37,7 +37,7 @@ export function useSceneController(sceneCount) {
         setIsAnimating(false);
       }, COOLDOWN_MS);
     },
-    [sceneCount, setIsAnimating]
+    [sceneCount, enabled, setIsAnimating]
   );
 
   const next = useCallback(() => {

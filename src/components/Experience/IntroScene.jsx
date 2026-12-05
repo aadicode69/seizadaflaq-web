@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import SceneTransition from "@/components/SceneTransition";
@@ -8,6 +9,7 @@ import { eventData } from "@/data/eventData";
 import { animateIntroIn } from "@/animations/introAnimations";
 import { splitChars, attachMagnetic } from "@/animations/sharedAnimations";
 import duo from "@/img/duo.webp";
+import Link from "next/link";
 
 const IntroScene = forwardRef(function IntroScene(
   { isActive, onEnter, reduced },
@@ -22,6 +24,7 @@ const IntroScene = forwardRef(function IntroScene(
   const ctaRef = useRef(null);
   const scrollHintRef = useRef(null);
   const bottomBarRef = useRef(null);
+  const router = useRouter();
 
   useGSAP(() => {
     if (!isActive) return undefined;
@@ -115,21 +118,21 @@ const IntroScene = forwardRef(function IntroScene(
       >
         <div className="grid min-h-23 grid-cols-1 items-center px-6 py-5 sm:grid-cols-3 sm:px-8 sm:py-4">
           <div className="flex flex-col items-center text-center sm:items-start sm:text-left">
-            <span className="font-pricedown text-[25px] lowercase leading-none tracking-[0.04em] text-[#F5EAD8]">
-              Registrations Open
+            <span className="font-pricedown text-[25px] uppercase leading-none tracking-[0.04em] text-[#F5EAD8]">
+              RVSP Phase Begins
             </span>
 
             <span className="mt-2 font-display text-[10px] uppercase tracking-widest text-[#F5EAD8]/45">
-              Screening Round - 16th October 2026
+              Grand Finale - 21st November 2026
             </span>
           </div>
           <div className="flex justify-center py-2 sm:py-0">
             <button
               type="button"
-              onClick={onEnter}
+              onClick={() => router.push("/pre-screening/results")}
               className="inline-flex h-12 w-50 items-center justify-center rounded-full bg-[#F8C4D5] px-6 font-pricedown text-[22px] tracking-normal text-[#493451] transition-all duration-300 hover:scale-[1.02] hover:bg-[#F5B9CC] uppercase"
             >
-              <span>Register Now</span>
+              <span>Check Results</span>
             </button>
           </div>
           <div className="flex flex-col items-center justify-center sm:items-end">

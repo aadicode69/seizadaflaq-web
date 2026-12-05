@@ -96,7 +96,7 @@ export const eventData = {
   media: {
     hero: "/media/duo.webp",
     about: "/media/dawgs.webp",
-    highlightsBg: "/media/beachside.webp",
+    highlightsBg: "/media/cityrise.webp",
     story: "/media/seaside.webp",
     final: "/media/evening.webp",
   },
@@ -106,6 +106,6 @@ export const scenes = [
   { id: "intro", label: "Signal", stage: "00" },
   { id: "about", label: "About", stage: "01" },
   { id: "highlights", label: "Timeline", stage: "02" },
-  { id: "story", label: "Transmission", stage: "03" },
+  { id: "story", label: "Alumni", stage: "03" },
   { id: "final", label: "Connect", stage: "04" },
 ];

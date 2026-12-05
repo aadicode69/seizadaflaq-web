@@ -60,12 +60,11 @@ export function animateHighlightsIn(refs) {
   if (cards?.length) {
     tl.fromTo(
       cards,
-      { opacity: 0, y: 60, scale: 0.94, filter: "blur(10px)", rotate: -1.5 },
+      { opacity: 0, y: 60, scale: 0.94, rotate: -1.5 },
       {
         opacity: 1,
         y: 0,
         scale: 1,
-        filter: "blur(0px)",
         rotate: 0,
         duration: 1,
         stagger: 0.11,
@@ -83,14 +82,14 @@ export function animateExperienceIn(refs) {
   const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
   const { bg, eyebrow, lineEls } = refs;
 
-  if (bg) tl.fromTo(bg, { scale: 1.14, filter: "blur(4px)" }, { scale: 1.05, filter: "blur(0px)", duration: 1.6 }, 0);
+  if (bg) tl.fromTo(bg, { scale: 1.14 }, { scale: 1.05, duration: 1.6 }, 0);
   if (eyebrow) tl.fromTo(eyebrow, { opacity: 0 }, { opacity: 1, duration: 0.6 }, 0.2);
   if (lineEls?.length) {
     lineEls.forEach((line, i) => {
       tl.fromTo(
         line,
-        { opacity: 0, y: 30, filter: "blur(8px)" },
-        { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.9 },
+        { opacity: 0, y: 30 },
+        { opacity: 1, y: 0, duration: 0.9 },
         0.35 + i * 0.35
       );
     });

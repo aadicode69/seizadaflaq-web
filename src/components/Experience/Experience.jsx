@@ -18,9 +18,11 @@ const SCENE_COUNT = scenes.length;
 
 export default function Experience() {
   const [preloaderDone, setPreloaderDone] = useState(false);
+  // Ignore navigation input until the first scene has fully entered.
+  const [hasEntered, setHasEntered] = useState(false);
   const reduced = useReducedMotion();
   const { activeIndex, direction, isAnimating, goTo, next, releaseLock } =
-    useSceneController(SCENE_COUNT);
+    useSceneController(SCENE_COUNT, hasEntered);
 
   const introRef = useRef(null);
   const aboutRef = useRef(null);
@@ -52,6 +54,7 @@ export default function Experience() {
       ease: "power3.out",
       onComplete: () => {
         hasEnteredRef.current = true;
+        setHasEntered(true);
       },
     });
   }, [preloaderDone]);

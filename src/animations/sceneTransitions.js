@@ -16,7 +16,7 @@ import gsap from "gsap";
  */
 export function runSceneTransition({ outgoingEl, incomingEl, direction, reduced, onComplete }) {
   const tl = gsap.timeline({
-    defaults: { ease: "power4.inOut" },
+    defaults: { ease: "power3.inOut" },
     onComplete,
   });
 
@@ -36,13 +36,16 @@ export function runSceneTransition({ outgoingEl, incomingEl, direction, reduced,
 
   const enterFrom = direction > 0 ? "100%" : "-100%";
 
-  gsap.set(incomingEl, { autoAlpha: 1, zIndex: 2, x: enterFrom });
-  gsap.set(outgoingEl, { zIndex: 1, x: "0%" });
+  const exitTo = direction > 0 ? "-30%" : "30%";
 
-  tl.to(incomingEl, { x: "0%", duration: 1 }, 0).set(outgoingEl, {
-    autoAlpha: 0,
-    zIndex: 0,
-  });
+  gsap.set(incomingEl, { autoAlpha: 1, zIndex: 2, x: enterFrom, willChange: "transform" });
+  gsap.set(outgoingEl, { zIndex: 1, x: "0%", willChange: "transform" });
+
+  // Outgoing drifts back (parallax); transform only so it stays on the GPU.
+  tl.to(incomingEl, { x: "0%", duration: 1 }, 0)
+    .to(outgoingEl, { x: exitTo, duration: 1 }, 0)
+    .set(outgoingEl, { visibility: "hidden", zIndex: 0, x: "0%", clearProps: "willChange" })
+    .set(incomingEl, { clearProps: "willChange" });
 
   return tl;
 }
